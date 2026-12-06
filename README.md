@@ -43,6 +43,62 @@ repository is the harness around them. Point it at your own rules folder or fork
 template. See [docs/RULES.md](docs/RULES.md) for each rule's logic, a false positive and an
 evasion.
 
+## Test your Sigma rules in CI
+
+A Sigma rule can stop matching the attack it was written for, or start matching normal
+admin activity, after a one-line edit, and nothing in a typical rules repository notices.
+The DetForge action runs `detforge lint` and `detforge test` on your rules folder on every
+push and pull request and fails the build when a rule misses one of its attack events or
+matches a benign one. It then converts the rules to Splunk SPL and Elastic Lucene, builds an
+ATT&CK Navigator layer, and writes a Markdown report to the job summary.
+
+```yaml
+# .github/workflows/detforge.yml
+name: detforge
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: RedaKarrach/detforge@v0.2.0
+        with:
+          rules: rules
+          fixtures: tests/fixtures
+```
+
+Your repository needs the layout described in [Writing a rule](#writing-a-rule): rules in
+`rules/windows/<tactic>/`, and a `tp.jsonl` and `tn.jsonl` per rule id under the fixtures
+folder. Lint checks that layout; the tests, conversion and coverage work from any folder.
+Defaults can also come from `[tool.detforge]` in your `pyproject.toml` (see
+[Using DetForge on your own rules](#using-detforge-on-your-own-rules)). The action installs
+DetForge with the dependency versions pinned in this repository's `uv.lock`.
+
+| Input | Default | What it does |
+|---|---|---|
+| `rules` | `rules/` | Rules folder. Empty falls back to `pyproject.toml`, then `rules/`. |
+| `fixtures` | `tests/fixtures/` | Fixtures folder with `tp.jsonl`, `tn.jsonl` and `baseline/`. |
+| `out` | `dist/` | Where converted queries, the coverage layer and `report.md` go. |
+| `offline` | `false` | Pass `--offline` to `detforge lint` (skips `d3_fendtag`, which downloads MITRE data). |
+| `convert` | `all` | `detforge convert` target: `splunk`, `lucene`, `all`, or `none` to skip. |
+| `coverage` | `true` | Run `detforge coverage`. |
+| `report` | `true` | Run `detforge report`, which also appends the report to the job summary. |
+| `fail-on-error` | `true` | Fail the step when any command reports a problem. `false` only sets the outputs. |
+| `working-directory` | `.` | Directory to run in; its `pyproject.toml` supplies defaults. |
+| `python-version` | `3.12` | Python used to run DetForge (3.11 or newer). |
+
+Lint and test always run, both of them, so one failing does not hide the other.
+
+Outputs: `exit-code` (0 every command passed, 1 at least one reported a problem, 2 DetForge
+could not run, for example a missing rules folder; 2 fails the step even with
+`fail-on-error: false`), `lint-exit-code`, `test-exit-code`, `out-dir`, and `report-path`
+(empty when `report` is off). To keep the converted queries, add
+`actions/upload-artifact` with `path: ${{ steps.<id>.outputs.out-dir }}`.
+
 ## Quickstart
 
 Python 3.11 or newer and [uv](https://docs.astral.sh/uv/).

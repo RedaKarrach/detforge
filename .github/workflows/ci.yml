@@ -49,3 +49,53 @@ jobs:
         with:
           name: detforge-dist
           path: dist/
+
+  action:
+    name: GitHub Action on the repo's own rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the action on rules/
+        id: detforge
+        uses: ./
+
+      - name: Check it passed and wrote its output
+        env:
+          EXIT_CODE: ${{ steps.detforge.outputs.exit-code }}
+          LINT_CODE: ${{ steps.detforge.outputs.lint-exit-code }}
+          TEST_CODE: ${{ steps.detforge.outputs.test-exit-code }}
+          OUT_DIR: ${{ steps.detforge.outputs.out-dir }}
+          REPORT_PATH: ${{ steps.detforge.outputs.report-path }}
+        run: |
+          echo "exit $EXIT_CODE, lint $LINT_CODE, test $TEST_CODE, out $OUT_DIR, report $REPORT_PATH"
+          test "$EXIT_CODE" = 0 && test "$LINT_CODE" = 0 && test "$TEST_CODE" = 0
+          test "$OUT_DIR" = dist && test "$REPORT_PATH" = dist/report.md
+          grep -q "PASS" "$REPORT_PATH"
+          test -s dist/attack-layer.json
+          ls dist/splunk/*.txt dist/lucene/*.txt > /dev/null
+
+      - name: Run the action on the deliberately broken rules in tests/data
+        id: broken
+        uses: ./
+        with:
+          rules: tests/data
+          offline: "true"
+          convert: none
+          coverage: "false"
+          report: "false"
+          fail-on-error: "false"
+
+      - name: Check the broken rules failed lint and test
+        env:
+          EXIT_CODE: ${{ steps.broken.outputs.exit-code }}
+          LINT_CODE: ${{ steps.broken.outputs.lint-exit-code }}
+          TEST_CODE: ${{ steps.broken.outputs.test-exit-code }}
+          REPORT_PATH: ${{ steps.broken.outputs.report-path }}
+        run: |
+          echo "exit $EXIT_CODE, lint $LINT_CODE, test $TEST_CODE, report '$REPORT_PATH'"
+          test "$EXIT_CODE" = 1 && test "$LINT_CODE" = 1 && test "$TEST_CODE" = 1
+          test -z "$REPORT_PATH"

@@ -1,0 +1,180 @@
+name: DetForge Sigma rule tests
+description: >-
+  Lint Sigma detection rules and unit-test them against attack and benign events, then convert to Splunk and Elastic.
+author: Reda Karrach
+branding:
+  icon: check-square
+  color: purple
+
+inputs:
+  rules:
+    description: Rules folder. Empty uses `[tool.detforge] rules` from pyproject.toml, else `rules/`.
+    required: false
+    default: ""
+  fixtures:
+    description: Fixtures folder (tp.jsonl, tn.jsonl, baseline/). Empty uses pyproject.toml, else `tests/fixtures/`.
+    required: false
+    default: ""
+  out:
+    description: Output folder for converted queries, coverage and report. Empty uses pyproject.toml, else `dist/`.
+    required: false
+    default: ""
+  offline:
+    description: Pass `--offline` to `detforge lint`, which skips the `d3_fendtag` validator (it downloads MITRE data).
+    required: false
+    default: "false"
+  convert:
+    description: Run `detforge convert` with this target (splunk, lucene, all), or `none` to skip it.
+    required: false
+    default: all
+  coverage:
+    description: Run `detforge coverage` (ATT&CK Navigator layer and coverage.md).
+    required: false
+    default: "true"
+  report:
+    description: Run `detforge report`, which writes report.md and appends it to the job summary.
+    required: false
+    default: "true"
+  fail-on-error:
+    description: Fail the step when any command reports a problem. Set to "false" to only set the outputs.
+    required: false
+    default: "true"
+  working-directory:
+    description: Directory to run in. Its pyproject.toml supplies `[tool.detforge]` defaults.
+    required: false
+    default: "."
+  python-version:
+    description: Python used to run DetForge (3.11 or newer).
+    required: false
+    default: "3.12"
+
+outputs:
+  exit-code:
+    description: "0 every command passed, 1 at least one reported a problem, 2 DetForge could not run (bad config or missing rules folder)."
+    value: ${{ steps.run.outputs.exit-code }}
+  lint-exit-code:
+    description: Exit code of `detforge lint`.
+    value: ${{ steps.run.outputs.lint-exit-code }}
+  test-exit-code:
+    description: Exit code of `detforge test`.
+    value: ${{ steps.run.outputs.test-exit-code }}
+  out-dir:
+    description: Output folder, relative to the workspace.
+    value: ${{ steps.run.outputs.out-dir }}
+  report-path:
+    description: Path of report.md relative to the workspace, empty when `report` is false.
+    value: ${{ steps.run.outputs.report-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install DetForge from this action's ref
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        # Constrain dependencies to the versions in uv.lock, the ones DetForge's own CI tests.
+        python - <<'EOF'
+        import os, tomllib
+        root = os.environ["ACTION_PATH"]
+        with open(os.path.join(root, "uv.lock"), "rb") as fh:
+            lock = tomllib.load(fh)
+        pins = [f"{p['name']}=={p['version']}" for p in lock["package"] if p["name"] != "detforge"]
+        with open(os.path.join(os.environ["RUNNER_TEMP"], "detforge-constraints.txt"), "w") as fh:
+            fh.write("\n".join(pins) + "\n")
+        EOF
+        python -m pip install --disable-pip-version-check --quiet \
+          -c "$RUNNER_TEMP/detforge-constraints.txt" "$ACTION_PATH"
+
+    - name: Run DetForge
+      id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        RULES: ${{ inputs.rules }}
+        FIXTURES: ${{ inputs.fixtures }}
+        OUT: ${{ inputs.out }}
+        OFFLINE: ${{ inputs.offline }}
+        CONVERT: ${{ inputs.convert }}
+        COVERAGE: ${{ inputs.coverage }}
+        REPORT: ${{ inputs.report }}
+      run: |
+        set +e
+        rules=(); fixtures=(); out=()
+        if [ -n "$RULES" ]; then rules=(--rules "$RULES"); fi
+        if [ -n "$FIXTURES" ]; then fixtures=(--fixtures "$FIXTURES"); fi
+        if [ -n "$OUT" ]; then out=(--out "$OUT"); fi
+        offline=()
+        if [ "$OFFLINE" = "true" ]; then offline=(--offline); fi
+
+        worst=0
+        track() { if [ "$1" -gt "$worst" ]; then worst=$1; fi; }
+
+        echo "::group::detforge lint"
+        detforge lint "${rules[@]}" "${fixtures[@]}" "${offline[@]}"
+        lint_code=$?; track "$lint_code"
+        echo "::endgroup::"
+        echo "lint-exit-code=$lint_code" >> "$GITHUB_OUTPUT"
+
+        echo "::group::detforge test"
+        detforge test "${rules[@]}" "${fixtures[@]}"
+        test_code=$?; track "$test_code"
+        echo "::endgroup::"
+        echo "test-exit-code=$test_code" >> "$GITHUB_OUTPUT"
+
+        if [ "$CONVERT" != "none" ]; then
+          echo "::group::detforge convert --target $CONVERT"
+          detforge convert --target "$CONVERT" "${rules[@]}" "${out[@]}"
+          code=$?; track "$code"
+          echo "::endgroup::"
+        fi
+
+        if [ "$COVERAGE" = "true" ]; then
+          echo "::group::detforge coverage"
+          detforge coverage "${rules[@]}" "${out[@]}"
+          code=$?; track "$code"
+          echo "::endgroup::"
+        fi
+
+        # Resolve the output folder the same way DetForge does (input, then pyproject.toml, then dist/).
+        out_dir=$(python - <<'EOF'
+        import os
+        from pathlib import Path
+        from detforge.config import Settings
+        try:
+            out = Settings.load().override(out=Path(os.environ["OUT"]) if os.environ["OUT"] else None).out
+        except Exception:
+            raise SystemExit(0)
+        print(os.path.relpath(out.resolve(), os.environ.get("GITHUB_WORKSPACE", os.getcwd())).replace(os.sep, "/"))
+        EOF
+        )
+        echo "out-dir=$out_dir" >> "$GITHUB_OUTPUT"
+
+        report_path=""
+        if [ "$REPORT" = "true" ]; then
+          echo "::group::detforge report"
+          detforge report "${rules[@]}" "${fixtures[@]}" "${out[@]}"
+          code=$?; track "$code"
+          echo "::endgroup::"
+          if [ "$code" -eq 0 ] && [ -n "$out_dir" ]; then report_path="$out_dir/report.md"; fi
+        fi
+        echo "report-path=$report_path" >> "$GITHUB_OUTPUT"
+
+        echo "exit-code=$worst" >> "$GITHUB_OUTPUT"
+        exit 0
+
+    - name: Fail on problems
+      if: ${{ steps.run.outputs.exit-code != '0' && (inputs.fail-on-error == 'true' || steps.run.outputs.exit-code == '2') }}
+      shell: bash
+      env:
+        EXIT_CODE: ${{ steps.run.outputs.exit-code }}
+        LINT_CODE: ${{ steps.run.outputs.lint-exit-code }}
+        TEST_CODE: ${{ steps.run.outputs.test-exit-code }}
+      run: |
+        echo "::error::DetForge failed (exit $EXIT_CODE; lint $LINT_CODE, test $TEST_CODE). See the Run DetForge step log and the job summary."
+        exit 1
