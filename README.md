@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/assets/logo-wordmark.svg" width="860" alt="DetForge: tested Sigma detection rules, mapped to MITRE ATT&CK"></p>
+<p align="center"><img src="docs/assets/logo-wordmark.png" width="860" alt="DetForge: tested Sigma detection rules, mapped to MITRE ATT&CK"></p>
 
 # DetForge
 
@@ -65,7 +65,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: RedaKarrach/detforge@v0.2.0
+      - uses: RedaKarrach/detforge@v0.2.1
         with:
           rules: rules
           fixtures: tests/fixtures

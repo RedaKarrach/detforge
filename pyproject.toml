@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "detforge"
-version = "0.2.0"
+version = "0.2.1"
 description = "Detection-as-Code pipeline: tested Windows Sigma rules mapped to MITRE ATT&CK"
 license = "MIT"
 license-files = ["LICENSE"]

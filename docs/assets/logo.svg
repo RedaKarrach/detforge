@@ -1,5 +1,79 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="256" height="256" role="img" aria-label="DetForge logo: a shield with a check mark">
-<rect x="0.5" y="0.5" width="127" height="127" rx="28" fill="#120c10" stroke="#2b1d24"/>
-<path d="M64,16 L102,30 V60 Q102,94 64,112 Q26,94 26,60 V30 Z" fill="none" stroke="#f1e7d6" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M46,63 L59,76 L84,48" fill="none" stroke="#d8bb8b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="DetForge logo: a white-hot sigma symbol being hammered on an anvil">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="48%" r="72%">
+      <stop offset="0" stop-color="#2a1d14"/>
+      <stop offset=".55" stop-color="#15110e"/>
+      <stop offset="1" stop-color="#0a0908"/>
+    </radialGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c9d0da"/>
+      <stop offset=".18" stop-color="#8b94a3"/>
+      <stop offset="1" stop-color="#2f343d"/>
+    </linearGradient>
+    <linearGradient id="steelDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#5a616d"/>
+      <stop offset="1" stop-color="#1f2329"/>
+    </linearGradient>
+    <linearGradient id="hot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff6c8"/>
+      <stop offset=".35" stop-color="#ffd23f"/>
+      <stop offset="1" stop-color="#ff5a0a"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#a8692f"/>
+      <stop offset="1" stop-color="#5c3414"/>
+    </linearGradient>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="9" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="haze" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+    <clipPath id="tile"><rect x="6" y="6" width="500" height="500" rx="112"/></clipPath>
+  </defs>
+
+  <rect x="6" y="6" width="500" height="500" rx="112" fill="url(#bg)" stroke="#3a2a1e" stroke-width="2"/>
+
+  <g clip-path="url(#tile)">
+    <!-- forge heat -->
+    <ellipse cx="236" cy="250" rx="120" ry="90" fill="#ff6a00" opacity=".35" filter="url(#haze)"/>
+
+    <!-- anvil -->
+    <path d="M52,300 C96,300 124,290 150,290 H420 C428,290 432,294 432,302 V322 C432,330 428,334 420,334 H348
+             C334,346 330,370 346,384 H372 C378,384 382,388 382,394 V420 H134 V394 C134,388 138,384 144,384 H170
+             C186,370 182,346 168,334 H150 C112,334 80,322 52,300 Z" fill="url(#steel)"/>
+    <path d="M150,290 H420 C428,290 432,294 432,302 V306 H150 C120,306 96,304 70,301 C100,299 124,290 150,290 Z" fill="#e8edf3" opacity=".55"/>
+    <rect x="134" y="410" width="248" height="14" rx="4" fill="url(#steelDark)"/>
+    <rect x="100" y="424" width="316" height="22" rx="6" fill="#241b14"/>
+
+    <!-- the rule being forged: a white-hot sigma -->
+    <path d="M196,170 H318 V198 H238 L276,234 L238,270 H318 V290 H196 V268 L242,234 L196,192 Z"
+          fill="url(#hot)" filter="url(#glow)"/>
+    <path d="M206,178 H310" stroke="#fffbe6" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+
+    <!-- hammer mid-strike -->
+    <g transform="rotate(-38 372 150)">
+      <rect x="362" y="150" width="22" height="196" rx="9" fill="url(#wood)"/>
+      <rect x="326" y="104" width="96" height="54" rx="8" fill="url(#steel)"/>
+      <rect x="326" y="104" width="96" height="12" rx="6" fill="#eef2f6" opacity=".6"/>
+      <rect x="316" y="110" width="14" height="42" rx="4" fill="#8b94a3"/>
+    </g>
+
+    <!-- sparks from the strike -->
+    <g stroke-linecap="round" filter="url(#glow)">
+      <path d="M318,166 L352,128" stroke="#ffe27a" stroke-width="6"/>
+      <path d="M314,160 L332,104" stroke="#ffb02e" stroke-width="5"/>
+      <path d="M326,176 L378,168" stroke="#ffd23f" stroke-width="5"/>
+      <path d="M300,156 L292,112" stroke="#ff8a1e" stroke-width="4"/>
+      <path d="M330,186 L372,204" stroke="#ff8a1e" stroke-width="4"/>
+    </g>
+    <g fill="#ffd23f">
+      <circle cx="362" cy="110" r="4"/>
+      <circle cx="340" cy="86" r="3"/>
+      <circle cx="396" cy="186" r="3.5"/>
+      <circle cx="284" cy="96" r="3"/>
+      <circle cx="388" cy="222" r="2.5"/>
+    </g>
+  </g>
 </svg>
