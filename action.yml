@@ -3,7 +3,7 @@ description: >-
   Lint Sigma detection rules and unit-test them against attack and benign events, then convert to Splunk and Elastic.
 author: Reda Karrach
 branding:
-  icon: tool
+  icon: zap
   color: orange
 
 inputs:
